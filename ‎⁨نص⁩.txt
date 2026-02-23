@@ -1,0 +1,50 @@
+from flask import Flask, request
+import requests
+import os
+
+app = Flask(__name__)
+
+PAGE_ACCESS_TOKEN = os.environ.get("PAGE_ACCESS_TOKEN")
+VERIFY_TOKEN = "verify123"   # يمكنك تغييره لكن تذكره جيداً
+
+def send_message(recipient_id, text):
+    url = f"https://graph.facebook.com/v17.0/me/messages?access_token={PAGE_ACCESS_TOKEN}"
+    payload = {
+        "recipient": {"id": recipient_id},
+        "message": {"text": text}
+    }
+    requests.post(url, json=payload)
+
+@app.route("/webhook", methods=["GET"])
+def verify():
+    if request.args.get("hub.verify_token") == VERIFY_TOKEN:
+        return request.args.get("hub.challenge")
+    return "Verification failed"
+
+@app.route("/webhook", methods=["POST"])
+def webhook():
+    data = request.json
+    
+    for entry in data.get("entry", []):
+        for messaging in entry.get("messaging", []):
+            
+            if messaging.get("message"):
+                sender_id = messaging["sender"]["id"]
+                user_message = messaging["message"].get("text", "").lower()
+
+                if "سعر" in user_message:
+                    send_message(sender_id, "💰 السعر هو 85,000$ قابل للتفاوض.")
+                
+                elif "موقع" in user_message:
+                    send_message(sender_id, "📍 الموقع: مشروع دمر - قرب الخدمات.")
+                
+                elif "صور" in user_message:
+                    send_message(sender_id, "📸 سيتم إرسال الصور قريباً.")
+                
+                else:
+                    send_message(sender_id, "مرحباً 👋\nاكتب:\nسعر\nموقع\nصور")
+
+    return "ok"
+
+if __name__ == "__main__":
+    app.run(host="0.0.0.0", port=10000)
